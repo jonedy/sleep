@@ -1,299 +1,487 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EchoSphere - 温暖回忆之境</title>
+    <title>Goudan Sleep - Fluxo Ultimate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://code.iconify.design/3/3.1.0/iconify.min.js"></script>
     <style>
-        /* 1. 全局样式：暖色调背景，隐藏滚动条 */
-        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1a1510; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
-        #root { width: 100%; height: 100%; }
-        
-        /* 2. UI 元素样式 */
-        .ui-container {
-            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
-            display: flex; flex-direction: column; align-items: center; gap: 20px; z-index: 10;
-            width: 90%; max-width: 500px;
+        /* =========================================
+           1. CORE SYSTEM & RESET
+           ========================================= */
+        :root {
+            --bg-deep: #000000;
+            --text-main: #FFFFFF;
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --ease-fluid: cubic-bezier(0.19, 1, 0.22, 1);
         }
-        /* 对话框气泡 */
-        .chat-bubble {
-            background: rgba(255, 240, 220, 0.1); backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 200, 150, 0.2);
-            padding: 15px 25px; border-radius: 20px; color: #ffe0b0;
-            font-size: 16px; line-height: 1.5; text-align: center;
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-            transition: all 0.5s ease;
-            opacity: 0; transform: translateY(20px);
-        }
-        .chat-bubble.active { opacity: 1; transform: translateY(0); }
-        
-        /* 麦克风按钮 */
-        .mic-btn {
-            width: 70px; height: 70px; border-radius: 50%; border: none;
-            background: linear-gradient(135deg, #ff9a44, #fc6076);
-            color: white; fontSize: 28px; cursor: pointer;
-            box-shadow: 0 10px 25px rgba(255, 90, 68, 0.4);
-            display: flex; align-items: center; justify-content: center;
-            transition: all 0.3s ease;
-        }
-        .mic-btn.recording { transform: scale(1.1); box-shadow: 0 0 40px rgba(255, 154, 68, 0.8); }
-        .mic-btn:active { transform: scale(0.95); }
 
-        /* 录音波纹动画 */
-        .ripple { position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 2px solid #ff9a44; opacity: 0; }
-        .mic-btn.recording .ripple { animation: ripple-effect 1.5s infinite; }
-        @keyframes ripple-effect { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(2); opacity: 0; } }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
 
-        /* 音乐开关 */
-        .music-toggle {
-            position: absolute; top: 20px; right: 20px; z-index: 20;
-            background: rgba(255,255,255,0.1); border: none; color: #ffe0b0;
-            padding: 10px; border-radius: 50%; cursor: pointer; font-size: 20px;
+        body {
+            background-color: var(--bg-deep); color: var(--text-main);
+            height: 100vh; overflow: hidden; position: relative;
+            /* Prevent text selection cursor */
+            user-select: none; -webkit-user-select: none;
         }
+
+        /* =========================================
+           2. LAYER MANAGEMENT (Crucial for Clicks)
+           ========================================= */
+        /* Layer 0: Background Canvas (Visuals) */
+        .canvas-container { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 0; pointer-events: none; /* Let clicks pass through */
+        }
+        
+        #fluxo-canvas { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            opacity: 1; transition: opacity 1s ease;
+        }
+
+        #moon-canvas { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            opacity: 0; transition: opacity 1s ease; 
+            background: radial-gradient(circle at bottom, #0a0a1a 0%, #000 100%);
+        }
+
+        /* Layer 1: Home UI */
+        #ui-layer {
+            position: relative; z-index: 10; width: 100%; height: 100%;
+            display: flex; flex-direction: column; 
+            transition: opacity 0.6s, transform 0.6s var(--ease-fluid);
+            pointer-events: none; /* Container ignores clicks */
+        }
+        
+        /* IMPORTANT: Re-enable clicks for actual buttons */
+        #ui-layer header, 
+        #ui-layer main .fluxo-btn, 
+        #ui-layer .glass-radar { pointer-events: auto; cursor: pointer; }
+
+        /* Layer 2: Player UI (Overlay) */
+        #player-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; /* Hidden by default */
+            transition: 0.6s var(--ease-fluid); transform: scale(1.05);
+            background: #000;
+        }
+        #player-layer.active { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+        /* Layer 3: Moon UI (Overlay) */
+        #moon-ui {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 50;
+            opacity: 0; pointer-events: none; transition: opacity 0.6s;
+        }
+        
+        /* MODE: Moon Active */
+        body.mode-moon #fluxo-canvas { opacity: 0; }
+        body.mode-moon #moon-canvas { opacity: 1; pointer-events: auto; /* Enable ripple clicks */ cursor: crosshair; }
+        body.mode-moon #moon-ui { opacity: 1; pointer-events: none; /* Let clicks hit canvas */ }
+        body.mode-moon #moon-ui .moon-back-btn { pointer-events: auto; } /* Enable back button */
+        body.mode-moon #ui-layer { opacity: 0; pointer-events: none; }
+
+        /* =========================================
+           3. UI STYLING
+           ========================================= */
+        header { display: flex; justify-content: space-between; align-items: center; padding: 40px 60px; }
+        .logo { font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 8px; opacity: 0.8; }
+
+        main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding-bottom: 80px; }
+        
+        h1 {
+            font-size: 72px; font-weight: 500; line-height: 1.1; margin-bottom: 24px; letter-spacing: -0.04em;
+            background: linear-gradient(180deg, #fff 0%, #666 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        
+        .sub-text { color: var(--text-muted); font-size: 16px; max-width: 400px; margin-bottom: 48px; }
+
+        .fluxo-btn {
+            background: transparent; border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 14px 32px; border-radius: 100px; font-size: 14px;
+            transition: 0.3s; display: flex; align-items: center; gap: 8px;
+        }
+        .fluxo-btn:hover { background: #fff; color: #000; border-color: #fff; transform: scale(1.05); }
+
+        /* Right Bottom Radar */
+        .glass-radar {
+            position: absolute; bottom: 40px; right: 40px;
+            background: rgba(20, 20, 20, 0.8); border: 1px solid rgba(255,255,255,0.15);
+            backdrop-filter: blur(20px); padding: 10px 20px; border-radius: 50px;
+            display: flex; align-items: center; gap: 12px; transition: 0.3s;
+        }
+        .glass-radar:hover { border-color: #fff; transform: translateY(-3px); box-shadow: 0 5px 20px rgba(255,255,255,0.1); }
+        .radar-count { font-size: 13px; font-weight: 500; color: #fff; }
+        .radar-dot { width: 6px; height: 6px; background: #00ff88; border-radius: 50%; box-shadow: 0 0 8px #00ff88; }
+
+        /* Player Components */
+        .visual-circle {
+            width: 200px; height: 200px; border-radius: 50%;
+            background: radial-gradient(circle, #fff, #333); opacity: 0.1; filter: blur(40px);
+            transition: opacity 1s, transform 0.2s; margin-bottom: 60px;
+        }
+        .visual-circle.playing { opacity: 0.4; animation: breathe 6s infinite ease-in-out; }
+        @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+
+        .track-info { text-align: center; margin-bottom: 60px; }
+        .track-title { font-size: 24px; font-weight: 500; margin-bottom: 8px; }
+        .track-meta { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px; }
+
+        .controls { display: flex; gap: 40px; align-items: center; }
+        .btn-ctrl { background: none; border: none; color: #fff; font-size: 24px; cursor: pointer; opacity: 0.4; transition: 0.3s; }
+        .btn-ctrl:hover { opacity: 1; }
+        
+        .btn-play {
+            width: 64px; height: 64px; border-radius: 50%; font-size: 24px;
+            background: #fff; color: #000; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: 0.3s;
+        }
+        .btn-play:hover { transform: scale(1.1); box-shadow: 0 0 30px rgba(255,255,255,0.3); }
+
+        .btn-close { position: absolute; top: 40px; right: 40px; background: none; border: none; color: #666; font-size: 24px; cursor: pointer; transition: 0.3s; }
+        .btn-close:hover { color: #fff; }
+
+        /* Moon Components */
+        .moon-back-btn {
+            position: absolute; top: 40px; left: 40px;
+            background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 10px 20px; border-radius: 30px; cursor: pointer;
+            display: flex; align-items: center; gap: 8px; transition: 0.3s; font-size: 13px;
+        }
+        .moon-back-btn:hover { background: #fff; color: #000; }
+        .moon-hint { position: absolute; bottom: 40px; width: 100%; text-align: center; color: #444; font-size: 12px; pointer-events: none; }
     </style>
-
-    <script type="importmap">
-    {
-        "imports": {
-            "react": "https://esm.sh/react@18.2.0",
-            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
-            "three": "https://esm.sh/three@0.160.0",
-            "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.15.12?external=react,react-dom,three",
-            "@react-three/drei": "https://esm.sh/@react-three/drei@9.99.0?external=react,react-dom,three,@react-three/fiber",
-            "@react-three/postprocessing": "https://esm.sh/@react-three/postprocessing@2.16.0?external=react,react-dom,three,@react-three/fiber",
-            "maath/easing": "https://esm.sh/maath@0.10.7/easing?external=react"
-        }
-    }
-    </script>
 </head>
 <body>
-    <div id="root"></div>
-    <input type="file" id="fileInput" accept="image/*" style="display: none;">
-    
-    <audio id="bgMusic" loop>
-        <source src="https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=warm-memories-110253.mp3" type="audio/mpeg">
-    </audio>
 
-    <script type="module">
-        import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-        import { createRoot } from 'react-dom/client';
-        import { Canvas, useFrame, useLoader } from '@react-three/fiber';
-        import { OrbitControls, Stars, Sparkles, Html } from '@react-three/drei';
-        import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing';
-        import * as THREE from 'three';
-        import { damp } from 'maath/easing';
+    <div class="canvas-container">
+        <canvas id="fluxo-canvas"></canvas>
+        <canvas id="moon-canvas"></canvas>
+    </div>
 
-        // --- 核心组件：照片粒子化 ---
-        // 不再是简单的球体，而是根据图片像素生成的点云 (Point Cloud)
-        const PhotoParticles = ({ imageUrl }) => {
-            const pointsRef = useRef();
+    <div id="ui-layer">
+        <header>
+            <div class="logo"><span class="iconify" data-icon="ph:moon-fill"></span> Goudan Sleep</div>
+        </header>
+
+        <main>
+            <h1>Silence is Luxury.</h1>
+            <p class="sub-text">AI-generated ambient light music.<br>Designed for focus, rest, and deep sleep.</p>
+            <button class="fluxo-btn" id="btn-open-player">
+                <span class="iconify" data-icon="ph:play-fill"></span> Enter Experience
+            </button>
+        </main>
+
+        <div class="glass-radar" id="btn-enter-moon">
+            <div class="radar-dot"></div>
+            <span class="radar-count">24,192 Online</span>
+        </div>
+    </div>
+
+    <div id="player-layer">
+        <button class="btn-close" id="btn-close-player"><span class="iconify" data-icon="ph:x"></span></button>
+        <div class="visual-circle" id="visual-circle"></div>
+        <div class="track-info">
+            <div class="track-title" id="txt-title">Isolation</div>
+            <div class="track-meta" id="txt-type">Minimal Piano</div>
+        </div>
+        <div class="controls">
+            <button class="btn-ctrl" id="btn-prev"><span class="iconify" data-icon="ph:skip-back-fill"></span></button>
+            <button class="btn-play" id="btn-toggle">
+                <span class="iconify" data-icon="ph:play-fill" id="icon-play"></span>
+            </button>
+            <button class="btn-ctrl" id="btn-next"><span class="iconify" data-icon="ph:skip-forward-fill"></span></button>
+        </div>
+    </div>
+
+    <div id="moon-ui">
+        <button class="moon-back-btn" id="btn-exit-moon"><span class="iconify" data-icon="ph:arrow-left"></span> Back to Earth</button>
+        <div class="moon-hint">Tap screen to connect</div>
+    </div>
+
+    <script>
+        /* =========================================
+           1. AUDIO ENGINE (Robust & Unlockable)
+           ========================================= */
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let masterGain;
+        let isPlaying = false;
+        let curTrack = 0;
+        let activeNodes = [];
+        let sequencerInterval = null;
+
+        const tracks = [
+            { title: "Isolation", meta: "Minimal Piano", gen: 'piano' },
+            { title: "Soft Clouds", meta: "Ambient Pad", gen: 'pad' },
+            { title: "Midnight", meta: "Deep Drone", gen: 'drone' },
+            { title: "White Noise", meta: "Pure Focus", gen: 'white' }
+        ];
+
+        // 1. Initialize Context
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+                masterGain = audioCtx.createGain();
+                masterGain.connect(audioCtx.destination);
+            }
+            // Ensure context is running (Unlock for browsers)
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 2. Play Track Logic
+        function playTrack(i) {
+            initAudio(); // Force init
+            stopAudio(true); // Fast stop existing
+
+            setTimeout(() => {
+                const t = tracks[i];
+                masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+                masterGain.gain.linearRampToValueAtTime(0.6, audioCtx.currentTime + 2); // 2s Fade In
+                
+                if(t.gen==='piano') playPianoGen();
+                else if(t.gen==='pad') playPadGen();
+                else if(t.gen==='drone') playDroneGen();
+                else playWhiteNoise();
+                
+                isPlaying = true;
+                updatePlayerUI();
+            }, 200);
+        }
+
+        // 3. Stop Audio Logic
+        function stopAudio(quick = false) {
+            if (!audioCtx) return;
             
-            // 1. 加载纹理
-            const texture = useLoader(THREE.TextureLoader, imageUrl);
+            const fadeTime = quick ? 0.1 : 1.5;
+            masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, fadeTime / 3); // Exponential fade
             
-            // 2. 分析图片像素，生成粒子数据
-            const { positions, colors } = useMemo(() => {
-                const img = texture.image;
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                // 降低分辨率以减少粒子数，保障性能
-                const width = 128; 
-                const height = (width / img.width) * img.height;
-                canvas.width = width;
-                canvas.height = height;
-                ctx.drawImage(img, 0, 0, width, height);
-                const data = ctx.getImageData(0, 0, width, height).data;
+            if (sequencerInterval) clearInterval(sequencerInterval);
+            
+            setTimeout(() => {
+                activeNodes.forEach(n => { try{n.stop(); n.disconnect();}catch(e){} });
+                activeNodes = [];
+                if(!quick) {
+                    isPlaying = false;
+                    updatePlayerUI();
+                }
+            }, fadeTime * 1000);
+        }
 
-                const pos = [];
-                const col = [];
-                for (let y = 0; y < height; y++) {
-                    for (let x = 0; x < width; x++) {
-                        const i = (y * width + x) * 4;
-                        const r = data[i] / 255;
-                        const g = data[i + 1] / 255;
-                        const b = data[i + 2] / 255;
-                        const a = data[i + 3] / 255;
-                        
-                        // 忽略透明像素和过暗的像素
-                        if (a > 0.5 && (r+g+b) > 0.2) {
-                            // 将 2D 像素坐标映射到 3D 空间
-                            pos.push((x / width - 0.5) * 5);
-                            pos.push(-(y / height - 0.5) * 5 * (height/width));
-                            pos.push((Math.random() - 0.5) * 0.5); // 增加一点 Z 轴深度
-                            col.push(r, g, b);
-                        }
+        // --- GENERATORS (AI Music) ---
+        function playPianoGen() {
+            const notes = [261.63, 311.13, 392.00, 523.25, 622.25]; // Cm Pentatonic
+            const play = () => {
+                const o = audioCtx.createOscillator(); o.type='triangle';
+                o.frequency.value = notes[Math.floor(Math.random()*notes.length)];
+                const g = audioCtx.createGain(); const f = audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=600;
+                o.connect(f); f.connect(g); g.connect(masterGain);
+                
+                const now = audioCtx.currentTime;
+                g.gain.setValueAtTime(0, now);
+                g.gain.linearRampToValueAtTime(0.2, now+0.05);
+                g.gain.exponentialRampToValueAtTime(0.001, now+3);
+                
+                o.start(now); o.stop(now+3); activeNodes.push(o);
+                
+                if(Math.random()>0.7) { // Rare bass note
+                    const bass = audioCtx.createOscillator(); bass.type='sine'; bass.frequency.value=notes[0]/2;
+                    const bg = audioCtx.createGain(); bg.gain.value=0.15;
+                    bass.connect(bg); bg.connect(masterGain);
+                    bass.start(now); bass.stop(now+4); activeNodes.push(bass);
+                }
+            };
+            play();
+            sequencerInterval = setInterval(play, 3000);
+        }
+
+        function playPadGen() {
+            const chords = [[261.63, 311.13, 392.00], [233.08, 293.66, 349.23]];
+            let idx = 0;
+            const play = () => {
+                chords[idx].forEach(f => {
+                    const o = audioCtx.createOscillator(); o.type='sine'; o.frequency.value=f;
+                    const g = audioCtx.createGain(); o.connect(g); g.connect(masterGain);
+                    const now = audioCtx.currentTime;
+                    g.gain.setValueAtTime(0, now);
+                    g.gain.linearRampToValueAtTime(0.08, now+2);
+                    g.gain.linearRampToValueAtTime(0, now+6);
+                    o.start(now); o.stop(now+6); activeNodes.push(o);
+                });
+                idx = (idx+1)%chords.length;
+            };
+            play();
+            sequencerInterval = setInterval(play, 5000);
+        }
+
+        function playDroneGen() {
+            const o = audioCtx.createOscillator(); o.frequency.value=65.41;
+            const g = audioCtx.createGain(); g.gain.value=0.2;
+            const f = audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=200;
+            o.connect(f); f.connect(g); g.connect(masterGain);
+            o.start(); activeNodes.push(o);
+        }
+
+        function playWhiteNoise() {
+            const b = audioCtx.createBuffer(1, audioCtx.sampleRate*2, audioCtx.sampleRate);
+            const d = b.getChannelData(0);
+            for(let i=0; i<d.length; i++) d[i] = Math.random()*2-1;
+            const s = audioCtx.createBufferSource(); s.buffer=b; s.loop=true;
+            const f = audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=500;
+            s.connect(f); f.connect(masterGain); s.start(); activeNodes.push(s);
+        }
+
+        /* =========================================
+           2. VISUAL ENGINE (Fluxo & Moon)
+           ========================================= */
+        const fCanvas = document.getElementById('fluxo-canvas');
+        const mCanvas = document.getElementById('moon-canvas');
+        const fCtx = fCanvas.getContext('2d');
+        const mCtx = mCanvas.getContext('2d');
+        
+        let w, h;
+        let fParticles = [];
+        let moons = [], ripples = [];
+
+        function resize() {
+            w = window.innerWidth; h = window.innerHeight;
+            // Prevent 0 size errors
+            if(w<1) w=800; if(h<1) h=600;
+            
+            fCanvas.width = w; fCanvas.height = h;
+            mCanvas.width = w; mCanvas.height = h;
+            
+            initFluxo(); initMoon();
+        }
+
+        function initFluxo() {
+            fParticles = [];
+            for(let i=0; i<800; i++) {
+                fParticles.push({
+                    angle: Math.random() * Math.PI * 2,
+                    radius: 150 + Math.random() * 200,
+                    speed: 0.0003 + Math.random() * 0.0005,
+                    yOffset: (Math.random()-0.5) * 60,
+                    size: Math.random() * 2 + 0.5,
+                    alpha: Math.random() * 0.5 + 0.2
+                });
+            }
+        }
+
+        function initMoon() {
+            moons = [];
+            for(let i=0; i<50; i++) moons.push({ x:Math.random()*w, y:Math.random()*h, s:Math.random()*3+1, a:Math.random()*0.3, g:0 });
+        }
+
+        // --- MASTER RENDER LOOP ---
+        function animate() {
+            const isMoon = document.body.classList.contains('mode-moon');
+            
+            if(!isMoon) {
+                // RENDER FLUXO
+                fCtx.clearRect(0,0,w,h);
+                fCtx.globalCompositeOperation = 'screen'; 
+                const cx = w/2, cy = h/2;
+                
+                fParticles.forEach(p => {
+                    p.angle += p.speed;
+                    const x = Math.cos(p.angle) * p.radius;
+                    const z = Math.sin(p.angle) * p.radius;
+                    const scale = 500 / (500 + z); 
+                    const px = cx + x * scale;
+                    const py = cy + (z * 0.4 + p.yOffset) * scale; // Tilted ring effect
+                    
+                    const a = Math.max(0, p.alpha * scale); 
+                    fCtx.fillStyle = `rgba(255,255,255,${a})`;
+                    fCtx.beginPath(); fCtx.arc(px, py, p.size * scale, 0, Math.PI*2); fCtx.fill();
+                });
+            } 
+            else {
+                // RENDER MOON
+                mCtx.clearRect(0,0,w,h);
+                mCtx.globalCompositeOperation = 'source-over';
+                
+                moons.forEach(m => {
+                    // Ripple logic
+                    ripples.forEach(r => { if(Math.sqrt((m.x-r.x)**2+(m.y-r.y)**2) < r.r+20) m.g=1; });
+                    if(m.g>0) m.g*=0.95;
+                    mCtx.fillStyle = `rgba(255,255,255,${m.a+m.g})`;
+                    mCtx.beginPath(); mCtx.arc(m.x, m.y, m.s, 0, Math.PI*2); mCtx.fill();
+                });
+                
+                for(let i=ripples.length-1; i>=0; i--) {
+                    let r=ripples[i]; r.r+=3; r.o-=0.01;
+                    if(r.o<=0) ripples.splice(i,1);
+                    else { 
+                        mCtx.strokeStyle=`rgba(255,255,255,${r.o})`; 
+                        mCtx.beginPath(); mCtx.arc(r.x, r.y, r.r, 0, Math.PI*2); mCtx.stroke(); 
                     }
                 }
-                return { 
-                    positions: new Float32Array(pos), 
-                    colors: new Float32Array(col) 
-                };
-            }, [texture]);
+            }
+            requestAnimationFrame(animate);
+        }
 
-            // 3. 粒子动画：缓慢旋转和漂浮
-            useFrame((state) => {
-                if (pointsRef.current) {
-                    pointsRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.1) * 0.2;
-                    pointsRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
-                }
-            });
-
-            return React.createElement('points', { ref: pointsRef },
-                React.createElement('bufferGeometry', null,
-                    React.createElement('bufferAttribute', {
-                        attach: 'attributes-position', count: positions.length / 3, array: positions, itemSize: 3
-                    }),
-                    React.createElement('bufferAttribute', {
-                        attach: 'attributes-color', count: colors.length / 3, array: colors, itemSize: 3
-                    })
-                ),
-                // 使用 PointsMaterial 渲染成发光的点，而不是实体球
-                React.createElement('pointsMaterial', {
-                    size: 0.08, // 粒子大小
-                    vertexColors: true, // 使用顶点颜色
-                    transparent: true,
-                    opacity: 0.8,
-                    sizeAttenuation: true, // 粒子随距离近大远小
-                    blending: THREE.AdditiveBlending, // 发光叠加混合模式
-                    depthWrite: false
-                })
-            );
+        /* =========================================
+           3. UI INTERACTIONS
+           ========================================= */
+        const ui = {
+            home: document.getElementById('ui-layer'),
+            player: document.getElementById('player-layer'),
+            visual: document.getElementById('visual-circle'),
+            title: document.getElementById('txt-title'),
+            meta: document.getElementById('txt-type'),
+            playIcon: document.getElementById('icon-play')
         };
 
-        // --- 主应用组件 ---
-        const App = () => {
-            const [dialogue, setDialogue] = useState("点击麦克风，告诉我这段回忆的故事...");
-            const [isRecording, setIsRecording] = useState(false);
-            const [photoUrl, setPhotoUrl] = useState(null);
-            const [musicPlaying, setMusicPlaying] = useState(false);
-            const recognitionRef = useRef(null);
+        // Open Player
+        document.getElementById('btn-open-player').addEventListener('click', () => {
+            ui.player.classList.add('active');
+            ui.home.style.opacity = 0;
+            ui.home.style.transform = 'scale(0.95)';
+            if(!isPlaying) playTrack(curTrack);
+        });
 
-            // --- 音乐控制 ---
-            const toggleMusic = () => {
-                const audio = document.getElementById('bgMusic');
-                if (musicPlaying) {
-                    audio.pause();
-                } else {
-                    audio.play().catch(e => console.log("需用户交互后播放"));
-                }
-                setMusicPlaying(!musicPlaying);
-            };
+        // Close Player -> Stop Music
+        document.getElementById('btn-close-player').addEventListener('click', () => {
+            ui.player.classList.remove('active');
+            ui.home.style.opacity = 1;
+            ui.home.style.transform = 'scale(1)';
+            stopAudio();
+        });
 
-            // --- 语音识别初始化 ---
-            useEffect(() => {
-                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-                    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-                    recognitionRef.current = new SpeechRecognition();
-                    recognitionRef.current.continuous = false;
-                    recognitionRef.current.lang = 'zh-CN';
-                    
-                    recognitionRef.current.onresult = (event) => {
-                        const transcript = event.results[0][0].transcript;
-                        setDialogue(`你说了：“${transcript}”`);
-                        setIsRecording(false);
-                        // 模拟 AI 回复并触发上传
-                        setTimeout(() => {
-                            setDialogue("这段回忆真美。请上传一张照片，我将它化作永恒的星尘。");
-                            setTimeout(() => document.getElementById('fileInput').click(), 1500);
-                        }, 1000);
-                    };
-                    
-                    recognitionRef.current.onerror = (event) => {
-                        console.error('语音识别错误:', event.error);
-                        setDialogue("抱歉，没听清。请再试一次，或者检查麦克风权限。");
-                        setIsRecording(false);
-                    };
-                } else {
-                    setDialogue("抱歉，你的浏览器不支持语音功能。请直接上传照片。");
-                }
-            }, []);
+        // Mode Switch
+        document.getElementById('btn-enter-moon').addEventListener('click', () => document.body.classList.add('mode-moon'));
+        document.getElementById('btn-exit-moon').addEventListener('click', () => document.body.classList.remove('mode-moon'));
 
-            // --- 事件处理 ---
-            const handleMicClick = () => {
-                if (!musicPlaying) toggleMusic(); // 第一次点击时尝试播放音乐
-                if (isRecording) {
-                    recognitionRef.current.stop();
-                    setIsRecording(false);
-                } else {
-                    try {
-                        recognitionRef.current.start();
-                        setIsRecording(true);
-                        setDialogue("正在聆听...");
-                    } catch (e) { setDialogue("语音功能未就绪"); }
-                }
-            };
+        // Controls
+        document.getElementById('btn-toggle').addEventListener('click', () => { if(isPlaying) stopAudio(); else playTrack(curTrack); });
+        document.getElementById('btn-next').addEventListener('click', () => { curTrack=(curTrack+1)%tracks.length; playTrack(curTrack); });
+        document.getElementById('btn-prev').addEventListener('click', () => { curTrack=(curTrack-1+tracks.length)%tracks.length; playTrack(curTrack); });
 
-            const handleFileChange = (event) => {
-                const file = event.target.files[0];
-                if (file) {
-                    const url = URL.createObjectURL(file);
-                    setPhotoUrl(url);
-                    setDialogue("照片已化作星尘。你可以拖拽旋转，静静感受...");
-                }
-            };
+        function updatePlayerUI() {
+            const t = tracks[curTrack]; ui.title.innerText = t.title; ui.meta.innerText = t.meta;
+            if(isPlaying) {
+                ui.visual.classList.add('playing'); ui.playIcon.setAttribute('data-icon', 'ph:pause-fill');
+            } else {
+                ui.visual.classList.remove('playing'); ui.playIcon.setAttribute('data-icon', 'ph:play-fill');
+            }
+        }
 
-            useEffect(() => {
-                document.getElementById('fileInput').addEventListener('change', handleFileChange);
-            }, []);
+        // Ripple Click
+        document.getElementById('moon-canvas').addEventListener('mousedown', e => ripples.push({x:e.clientX, y:e.clientY, r:0, o:1}));
+        // Touch Support
+        document.getElementById('moon-canvas').addEventListener('touchstart', e => ripples.push({x:e.touches[0].clientX, y:e.touches[0].clientY, r:0, o:1}));
 
+        // BOOT
+        window.addEventListener('resize', resize);
+        resize(); // Force size
+        animate(); // Start loop
 
-            return React.createElement('div', { style: { width: '100%', height: '100%' } },
-                // --- UI 层 ---
-                React.createElement('button', { className: 'music-toggle', onClick: toggleMusic }, 
-                    musicPlaying ? '🔊' : '🔇'
-                ),
-                React.createElement('div', { className: 'ui-container' },
-                    React.createElement('div', { className: `chat-bubble ${dialogue ? 'active' : ''}` }, dialogue),
-                    React.createElement('button', {
-                        className: `mic-btn ${isRecording ? 'recording' : ''}`,
-                        onClick: handleMicClick
-                    },
-                        isRecording ? '⬛' : '🎤',
-                        isRecording && React.createElement('div', { className: 'ripple' })
-                    )
-                ),
-
-                // --- 3D 场景层 ---
-                React.createElement(Canvas, { camera: { position: [0, 0, 6], fov: 60 }, dpr: [1, 2] },
-                    // 暖色调背景和雾气
-                    React.createElement('color', { attach: 'background', args: ['#1a1510'] }),
-                    React.createElement('fog', { attach: 'fog', args: ['#1a1510', 5, 15] }),
-                    
-                    // 环境光：暖橙色
-                    React.createElement('ambientLight', { intensity: 0.2, color: '#ff9a44' }),
-                    
-                    // 如果有照片，显示粒子化效果；否则显示待机星空
-                    photoUrl ? 
-                        React.createElement(React.Suspense, { fallback: null },
-                            React.createElement(PhotoParticles, { imageUrl: photoUrl })
-                        ) : 
-                        React.createElement('group', null,
-                            // 待机时的漂浮光点
-                            React.createElement(Sparkles, { count: 200, scale: 5, size: 2, speed: 0.5, opacity: 0.5, color: "#ffe0b0" }),
-                            React.createElement(Stars, { radius: 50, depth: 50, count: 2000, factor: 4, saturation: 1, fade: true, color: "#ff9a44" })
-                        ),
-
-                    // 后期特效：核心的辉光效果
-                    React.createElement(EffectComposer, { disableNormalPass: true },
-                        // Bloom 让粒子产生温暖的光晕
-                        React.createElement(Bloom, { luminanceThreshold: 0.2, mipmapBlur: true, intensity: 1.5, radius: 0.5, color: "#ffaa55" }),
-                        React.createElement(Vignette, { offset: 0.5, darkness: 0.6 }),
-                        React.createElement(Noise, { opacity: 0.025 }) // 增加一点胶片颗粒感
-                    ),
-
-                    // 控制器：允许用户缓慢旋转查看
-                    React.createElement(OrbitControls, {
-                        enablePan: false, enableZoom: true,
-                        autoRotate: !photoUrl, // 有照片时停止自动旋转，让用户自己看
-                        autoRotateSpeed: 0.5, dampingFactor: 0.05,
-                        minDistance: 2, maxDistance: 10
-                    })
-                )
-            );
-        };
-
-        const root = createRoot(document.getElementById('root'));
-        root.render(React.createElement(App));
     </script>
 </body>
 </html>
